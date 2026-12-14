@@ -62,15 +62,32 @@ def markers():
     return expanded
 
 
+def check_signatures(data, category):
+    # Exact SHA-256 digests of the three concatenated static tables in the pinned
+    # renderer. The prefix also occurs inside CSS mask-image, SVG mask-size and
+    # the Slovak locale sk-SK. Any changed byte requires a fresh review.
+    known_tables = {
+        "8bd24a8cda7308b232fe264d7da0988decccfc139bcf4e2fe6e52cd2f840603c",
+        "bc3fccb84f3c0095cea49751a8b9c2cbc1b81dda565d8e90906124924740074d",
+        "601724a460808810f2809eb0d06d417ad6ed0a507c9e9e9689668381ff6c1dcd",
+    }
+    for match in SIGNATURES.finditer(data):
+        require(category == EXE and hashlib.sha256(match[0]).hexdigest() in known_tables,
+                f"{category} contains a credential signature")
+    # Preserve string boundaries. Removing every NUL from the whole PE joins
+    # unrelated literals and does not model a wide string.
+    for wide in re.finditer(rb"(?:[\x20-\x7e]\x00){8,}|(?:\x00[\x20-\x7e]){8,}", data):
+        require(not SIGNATURES.search(wide[0].replace(b"\0", b"")), "Wide credential signature")
+
+
 def inspect(data, category, terms):
     lower = data.lower()
     require(not any(term in lower for term in terms), f"{category} contains a private marker")
-    require(not SIGNATURES.search(data), f"{category} contains a credential signature")
+    check_signatures(data, category)
     if category == EXE:
         require(data.startswith(b"MZ"), "Missing PE header")
         require(not any(needle in lower for needle in (b".pdb", b".debug_info", b"rsds\x00\x00")),
                 "Executable contains a debug reference")
-        require(not SIGNATURES.search(data.replace(b"\0", b"")), "Wide credential signature")
         require("ReLauncher".encode("utf-16le") in data, "Product resource missing")
 
 
