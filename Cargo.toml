@@ -1,0 +1,48 @@
+[package]
+name = "relauncher"
+version = "1.0.0"
+edition = "2024"
+publish = false
+description = "ReLauncher for Windows"
+
+[[bin]]
+name = "ReLauncher"
+path = "src/main.rs"
+
+[dependencies]
+# Rune jump lists need PROPVARIANT even with media disabled.
+windows = { version = "0.62", features = ["Win32_System_Variant"] }
+arboard = { version = "3", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rfd = "0.15"
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation","Win32_Storage_FileSystem","Win32_System_Threading",
+  "Win32_System_Pipes","Win32_System_IO","Win32_UI_Shell","Win32_UI_WindowsAndMessaging",
+  "Win32_Security","Win32_System_Registry","Win32_System_Environment","Win32_UI_HiDpi",
+  "Win32_Graphics_Gdi","Win32_UI_Input_KeyboardAndMouse","Win32_System_LibraryLoader",
+  "Win32_Graphics_Dwm","Win32_System_Com","Win32_UI_Controls","Win32_UI_Controls_Dialogs","Win32_System_DataExchange",
+  "Win32_System_Memory","Win32_System_SystemInformation","Win32_System_Diagnostics_Debug"
+] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "87001aa9598e6541c1ab07b3664eb89cc00e90cd", default-features = false, features = ["embedded-fonts", "png", "ico", "jpeg", "svg", "svg-raster"] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+debug = 0
+incremental = false
+strip = "symbols"
+
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "87001aa9598e6541c1ab07b3664eb89cc00e90cd" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "87001aa9598e6541c1ab07b3664eb89cc00e90cd" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "87001aa9598e6541c1ab07b3664eb89cc00e90cd" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "87001aa9598e6541c1ab07b3664eb89cc00e90cd" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "87001aa9598e6541c1ab07b3664eb89cc00e90cd" }
