@@ -77,8 +77,17 @@ def check_signatures(data, category):
                 f"{category} contains a credential signature")
     # Preserve string boundaries. Removing every NUL from the whole PE joins
     # unrelated literals and does not model a wide string.
+    # Inno Setup's stock SetupLdr.e32 includes the /PASSWORD option in
+    # its built-in help. Match one entire reviewed help literal, only in setup.
+    loader_help = "27369c2c57012fd726c93a4e01407e16aad587e14cf270514464eab2edfd6175"
+    is_setup = re.fullmatch(r"ReLauncher_\d+\.\d+\.\d+_x64-setup\.exe", category)
+    seen_help = False
     for wide in re.finditer(rb"(?:[\x20-\x7e]\x00){8,}|(?:\x00[\x20-\x7e]){8,}", data):
-        require(not SIGNATURES.search(wide[0].replace(b"\0", b"")), "Wide credential signature")
+        literal = wide[0].replace(b"\0", b"")
+        if SIGNATURES.search(literal):
+            require(is_setup and not seen_help and hashlib.sha256(literal).hexdigest() == loader_help,
+                    "Wide credential signature")
+            seen_help = True
 
 
 def inspect(data, category, terms):
