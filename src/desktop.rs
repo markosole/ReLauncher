@@ -8,7 +8,7 @@ mod screens;
 mod startup;
 
 pub use hotkeys::validate_hotkeys;
-pub use screens::{animations_enabled, monitor_names, placement, prepare_dpi};
+pub use screens::{animations_enabled, monitor_names, placement, position_panel, prepare_dpi};
 
 use std::{
     io,

@@ -140,7 +140,9 @@ impl Panel {
         Ok(())
     }
     fn position(&self, tx: &mut Tx) {
-        if let Some(h) = &self.host {
+        if let Some(h) = &self.host
+            && !desktop::position_panel(self.config.monitor, SIZE)
+        {
             let (pos, size) = desktop::placement(self.config.monitor, SIZE);
             h.panel.set_position(pos);
             tx.resize_window_instant(size);
@@ -398,10 +400,11 @@ fn start() -> Result<(), String> {
                 .borderless(true)
                 .transparent(true)
                 .resizable(false)
+                .min_size((0., 0.))
                 .always_on_top(true)
                 .position(pos)
                 .visible(!config.start_hidden)
-                .windows(|w| w.tool_window(true).skip_taskbar(true)),
+                .windows(|w| w.skip_taskbar(true)),
         )
         .on_close_request(|s, _| {
             s.hide();

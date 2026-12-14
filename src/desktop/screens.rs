@@ -126,6 +126,50 @@ pub fn placement(index: usize, desired: (f32, f32)) -> ((i32, i32), (f32, f32)) 
     chosen(&screens(), index).panel(desired)
 }
 
+/// Run on the Rune event thread. Only the panel has this title on that thread.
+/// A generic inner-size request adds the system caption and resize margins a
+/// second time on borderless MSVC windows, so size the bare outer rect directly.
+pub fn position_panel(index: usize, desired: (f32, f32)) -> bool {
+    use windows_sys::Win32::{Foundation::HWND, System::Threading::GetCurrentThreadId};
+    unsafe extern "system" fn find(hwnd: HWND, context: isize) -> i32 {
+        let mut title = [0u16; 32];
+        let len = unsafe { GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32) };
+        if title[..len as usize]
+            .iter()
+            .copied()
+            .eq("ReLauncher".encode_utf16())
+        {
+            // EnumThreadWindows is synchronous and context points at the local handle.
+            unsafe { *(context as *mut HWND) = hwnd };
+            return 0;
+        }
+        1
+    }
+    let monitor = chosen(&screens(), index);
+    let ((x, y), (w, h)) = monitor.panel(desired);
+    let mut hwnd: HWND = null_mut();
+    unsafe {
+        EnumThreadWindows(GetCurrentThreadId(), Some(find), &raw mut hwnd as isize);
+        if hwnd.is_null() {
+            return false;
+        }
+        let width = (w * monitor.scale()).round() as i32;
+        let height = (h * monitor.scale()).round() as i32;
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect) != 0
+            && (
+                rect.left,
+                rect.top,
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+            ) == (x, y, width, height)
+        {
+            return true;
+        }
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE) != 0
+    }
+}
+
 pub(super) fn nearest(screens: &[Screen], point: (i32, i32)) -> Screen {
     *screens
         .iter()
@@ -165,6 +209,42 @@ mod tests {
         dpi: 144,
         primary: false,
     };
+
+    #[test]
+    fn repeated_panel_placement_keeps_exact_borderless_size() {
+        use windows_sys::core::w;
+        // A private, hidden popup on this test thread keeps the fixture off
+        // the user's taskbar and away from any already running launcher.
+        unsafe {
+            let handle = CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                w!("STATIC"),
+                w!("ReLauncher"),
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+            );
+            assert!(!handle.is_null());
+            let primary = chosen(&screens(), 0);
+            let ((x, y), (w, h)) = primary.panel(crate::SIZE);
+            for _ in 0..3 {
+                assert!(position_panel(0, crate::SIZE));
+                let mut rect = RECT::default();
+                assert_ne!(GetWindowRect(handle, &mut rect), 0);
+                assert_eq!((rect.left, rect.top), (x, y));
+                assert_eq!(rect.right - rect.left, (w * primary.scale()).round() as i32);
+                assert_eq!(rect.bottom - rect.top, (h * primary.scale()).round() as i32);
+                assert_eq!(IsWindowVisible(handle), 0);
+            }
+            DestroyWindow(handle);
+        }
+    }
 
     #[test]
     fn center_in_work_area_at_mixed_dpi() {
