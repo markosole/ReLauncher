@@ -107,6 +107,8 @@ pub struct Config {
     #[serde(default = "yes")]
     pub confirm_admin: bool,
     #[serde(default = "yes")]
+    pub check_for_updates: bool,
+    #[serde(default = "yes")]
     pub animations: bool,
     #[serde(default)]
     pub monitor: usize,
@@ -288,6 +290,7 @@ impl Default for Config {
             start_with_windows: false,
             close_panel_after_action: false,
             confirm_admin: true,
+            check_for_updates: true,
             animations: true,
             monitor: 0,
             orb_size: default_orb(),

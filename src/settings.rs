@@ -28,9 +28,10 @@ enum Page {
     Display,
     Safety,
     Data,
+    Help,
 }
 
-const PAGES: [(Page, &str, &Icon); 7] = [
+const PAGES: [(Page, &str, &Icon); 8] = [
     (Page::Actions, "Actions", &icons::ACTIONS),
     (Page::Sections, "Sections", &icons::SECTIONS),
     (Page::Shells, "Shells", &icons::SHELLS),
@@ -38,6 +39,7 @@ const PAGES: [(Page, &str, &Icon); 7] = [
     (Page::Display, "Appearance", &icons::DISPLAY),
     (Page::Safety, "Safety", &icons::SAFETY),
     (Page::Data, "Data", &icons::DATA),
+    (Page::Help, "Help & updates", &icons::HELP),
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,6 +59,7 @@ enum Confirm {
 
 pub struct Settings {
     panel: Option<AppHandle<Panel>>,
+    pub(crate) update: crate::updates::State,
     original: Config,
     draft: Config,
     page: Page,
@@ -73,6 +76,7 @@ impl Settings {
     pub fn new(config: Config, panel: Option<AppHandle<Panel>>) -> Self {
         Self {
             panel,
+            update: crate::updates::State::Idle,
             original: config.clone(),
             hotkey: TextEdit::new(&config.hotkey),
             draft: config,
@@ -319,8 +323,8 @@ fn sidebar(s: &Settings, p: Palette) -> El {
             .role("tab")
             .checked(active)
             .gap(10.)
-            .h(36.)
-            .px(10.)
+            .h(34.)
+            .px(9.)
             .child(icon(symbol, 17.).color(if active { p.accent } else { p.muted }))
             .child(
                 text(name)
@@ -409,6 +413,7 @@ pub fn view(s: &Settings, cx: &mut Cx<Settings>) -> El {
             Page::Display => (preferences::display(s, p), None),
             Page::Safety => (preferences::safety(s, p), None),
             Page::Data => (preferences::data(p), None),
+            Page::Help => (preferences::help(s, p), None),
         }
     };
     let mut header = row().key("header").h(64.).px(24.).center_y().child(

@@ -2,6 +2,39 @@
 
 ReLauncher reads `%APPDATA%\ReLauncher\config.json` at startup. Use **Settings → Data** to export a backup or import a catalog for review. Review executable paths, shell presets, commands, shortcuts, hotkeys and startup settings before saving an import. A catalog can launch arbitrary programs under your account. Keep exports private and keep credentials out of configuration files.
 
+## Create your first action
+
+Open the panel and select **Settings → Actions → New action**. Enter a name, choose a **Type** and a **Section**, then fill the fields below. The examples assume the default **Tools** section and shells. Replace example directories with existing folders you control. Keep **Enabled** on and administrator access off. Choose **Done** and **Save changes**. Search by name and press Enter.
+
+| Name | Type | Fields |
+| --- | --- | --- |
+| Notes | Application | **Application** `notepad.exe`. To open an existing file, add **Arguments** `"C:\Examples\Project notes.txt"` |
+| Show files | Shell command | **Shell** Command Prompt, **Working directory** `%TEMP%`, **Command** `dir /b` |
+| Hello | Shell command | **Shell** Command Prompt, **Working directory** `C:\Examples\Demo Tools`, **Command** `call "hello.bat" "Project Atlas"` |
+| List scripts | Shell command | **Shell** Windows PowerShell, **Working directory** `C:\Examples\Demo Tools`, **Command** `Get-ChildItem -File` |
+| Start server | Shell command | **Shell** Command Prompt, **Working directory** `C:\Examples\Demo Site`, **Command** `node server.js` |
+| Start npm | Shell command | **Shell** Command Prompt, **Working directory** the folder containing `package.json`, **Command** `npm run dev` |
+
+For **Hello**, save this as `hello.bat` in the working directory. In Notepad choose **All files** to avoid a hidden `.txt` extension. Running the action prints `Hello, Project Atlas!` in a window that stays open.
+
+```bat
+@echo off
+echo Hello, %~1!
+```
+
+For **Start server**, install Node.js and verify `node --version` in a fresh Command Prompt. Restart ReLauncher after changes to PATH. Save the following as `server.js` in the working directory. Launch it, open `http://127.0.0.1:3000/` in a browser and press Ctrl+C in the terminal to stop it.
+
+```js
+const http = require("node:http");
+http.createServer((request, response) => {
+  response.end("Hello from ReLauncher!");
+}).listen(3000, "127.0.0.1");
+```
+
+For **Start npm**, use a trusted project with its dependencies installed and a `dev` script. For the server above, save `{"scripts":{"dev":"node server.js"}}` as `package.json` beside `server.js`. Stop the first server before starting another on the same port. Test the command manually in that directory if it fails.
+
+To skip checking for new versions on startup, open **Help & updates**, turn off **Check for updates at startup**, and save changes. The JSON preference is `"check_for_updates": false`. Older catalogs default to checks enabled when first opened in 1.1.0.
+
 ## Edit the catalog
 
 Quit ReLauncher before hand-editing the live file. Use UTF-8 JSON, up to 4 MiB. Saving validates the catalog and replaces the file through a temporary file in the same folder. Reading an invalid file leaves its contents intact. Make a separate backup before saving changes from a fallback configuration.

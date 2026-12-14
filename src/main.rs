@@ -6,6 +6,7 @@ mod model;
 mod panel;
 mod settings;
 mod theme;
+mod updates;
 
 use desktop::{Desktop, Event};
 use model::{Action, Config, Kind};
@@ -42,6 +43,8 @@ struct Panel {
     icons: Vec<Option<Image>>,
     motion: bool,
     busy: bool,
+    update: updates::State,
+    update_dismissed: bool,
 }
 
 fn config_at(dir: &Path) -> Result<Config, String> {
@@ -78,6 +81,33 @@ impl Panel {
             icons: vec![],
             motion: false,
             busy: false,
+            update: updates::State::Idle,
+            update_dismissed: false,
+        }
+    }
+    fn set_update(&mut self, state: updates::State) {
+        self.update = state.clone();
+        if let Some(h) = &self.host {
+            h.settings.update(move |s, _| s.update = state);
+        }
+    }
+    fn check_updates(&mut self) {
+        if self.update == updates::State::Checking {
+            return;
+        }
+        let Some(host) = &self.host else { return };
+        let panel = host.panel.clone();
+        self.update_dismissed = false;
+        self.set_update(updates::State::Checking);
+        if std::thread::Builder::new()
+            .name("version-check".into())
+            .spawn(move || {
+                let result = updates::check();
+                panel.update(move |s, _| s.set_update(result));
+            })
+            .is_err()
+        {
+            self.set_update(updates::State::Unavailable)
         }
     }
     fn reload_icons(&mut self) {
@@ -177,9 +207,11 @@ impl Panel {
         if let Some(h) = &self.host {
             let c = self.config.clone();
             let p = h.panel.clone();
+            let update = self.update.clone();
             h.settings.update(move |s, _| {
                 if !s.dirty() {
-                    *s = Settings::new(c, Some(p))
+                    *s = Settings::new(c, Some(p));
+                    s.update = update;
                 }
             });
             h.settings.open();
@@ -457,6 +489,9 @@ fn start() -> Result<(), String> {
         panel,
         settings,
     });
+    if state.config.check_for_updates {
+        state.check_updates()
+    }
     main.with_state(state).run();
     Ok(())
 }

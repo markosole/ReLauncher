@@ -1,6 +1,7 @@
 """Single local build entry point. Never signs or uploads."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -137,6 +138,32 @@ def remap():
     return env
 
 
+def installer(folder, version, name, terms, digest):
+    compiler = os.getenv("ISCC") or shutil.which("ISCC.exe") or (
+        Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6" / "ISCC.exe")
+    require(Path(compiler).is_file(), "Install Inno Setup 6 or set ISCC to its compiler")
+    run(compiler, "/Q", f"/DAppVersion={version}", f"/DPayload={folder}",
+        f"/O{folder}", f"/F{Path(name).stem}", ROOT / "installer" / "ReLauncher.iss")
+    setup = folder / name
+    data = setup.read_bytes()
+    require(data.startswith(b"MZ") and not setup.is_symlink(), "Invalid installer")
+    inspect(data, name, terms)
+    checksum = hashlib.sha256(data).hexdigest()
+    # Install only the payload into an empty directory. The script disables
+    # shortcuts, uninstall registration and app startup in this mode.
+    with tempfile.TemporaryDirectory(dir=QA, prefix="payload-") as directory:
+        extracted = Path(directory)
+        run(setup, "/VERYSILENT", "/NORESTART", "/NOICONS", "/SUPPRESSMSGBOXES",
+            "/AUDIT=1", f"/DIR={extracted}", timeout=90)
+        require({p.name for p in extracted.iterdir()} == {EXE, "NOTICE.txt"},
+                "Unexpected installer contents")
+        require(verify(extracted / EXE, terms) == digest, "Installer binary mismatch")
+        require((extracted / "NOTICE.txt").read_bytes() == (folder / "NOTICE.txt").read_bytes(),
+                "Installer notices mismatch")
+        smoke(extracted / EXE)
+    return checksum
+
+
 def build(launch):
     os.chdir(ROOT)
     terms = markers()
@@ -171,7 +198,8 @@ def build(launch):
     parent.mkdir(exist_ok=True)
     stage = parent / f"{version}-clean"
     require(stage.resolve() == stage, "Unexpected staging path")
-    allowed = {EXE, "SHA256SUMS.txt", "NOTICE.txt"}
+    name = f"ReLauncher_{version}_x64-setup.exe"
+    allowed = {EXE, name, "SHA256SUMS.txt", "NOTICE.txt", "version.json"}
     if stage.exists():
         require(all(p.name in allowed and p.is_file() and not p.is_symlink() for p in stage.iterdir()),
                 "Unrecognized files in staging folder")
@@ -181,13 +209,24 @@ def build(launch):
         require(verify(out, terms) == digest, "Copy mismatch")
         smoke(out)
         shutil.copyfile(ROOT / "NOTICE.txt", out.with_name("NOTICE.txt"))
-        out.with_name("SHA256SUMS.txt").write_text(f"{digest}  {EXE}\n", encoding="ascii")
+        setup_hash = installer(out.parent, version, name, terms, digest)
+        manifest = {"version": version, "installerPath": f"/downloads/{name}"}
+        out.with_name("version.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="ascii")
+        out.with_name("SHA256SUMS.txt").write_text(
+            f"{digest}  {EXE}\n{setup_hash}  {name}\n", encoding="ascii")
+        require({p.name for p in out.parent.iterdir()} == allowed, "Unexpected build output")
+        for file in allowed - {EXE, name}:
+            inspect((out.parent / file).read_bytes(), file, terms)
         run("gitleaks", "dir", tmp, "--redact", "--no-banner")
         stage.mkdir(exist_ok=True)
-        for name in (EXE, "NOTICE.txt", "SHA256SUMS.txt"):
-            (Path(tmp) / name).replace(stage / name)
+        require(not git("status", "--porcelain") and git("rev-parse", "HEAD").decode().strip() == sha,
+                "Source changed during packaging")
+        for file in allowed:
+            (Path(tmp) / file).replace(stage / file)
     require({p.name for p in stage.iterdir()} == allowed, "Unexpected file in staging")
     require(verify(stage / EXE, terms) == digest, "Staging hash mismatch")
+    require(hashlib.sha256((stage / name).read_bytes()).hexdigest() == setup_hash, "Setup hash mismatch")
+    print("Verified", name, "SHA-256", setup_hash)
     print("Verified", stage / EXE, "\nSHA-256", digest)
     if launch:
         os.startfile(stage / EXE)

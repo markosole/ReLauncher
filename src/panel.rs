@@ -484,6 +484,41 @@ pub fn view(s: &Panel, _: &mut Cx<Panel>) -> El {
                 .child(icon(&COPY, 16.).color(p.muted)),
         )
     }
+    if !s.update_dismissed
+        && let crate::updates::State::Available(v) = &s.update
+    {
+        let url = crate::updates::download(v);
+        root = root.child(
+            row()
+                .fill(p.surface)
+                .px(12.)
+                .gap(6.)
+                .center_y()
+                .child(
+                    text(format!("ReLauncher {v} available"))
+                        .font(SMALL)
+                        .color(p.text)
+                        .grow(1.)
+                        .truncate(),
+                )
+                .child(
+                    button(p, "download-update", "Download update")
+                        .px(6.)
+                        .on_press(move |s: &mut Panel, tx: &mut Tx| {
+                            if s.host.is_some() && tx.open_url(&url).is_err() {
+                                s.status = Some(("Could not open your browser.".into(), true))
+                            }
+                        })
+                        .child(text("Download").font(SMALL).color(p.accent)),
+                )
+                .child(
+                    button(p, "dismiss-update", "Dismiss update")
+                        .w(32.)
+                        .on_press(|s: &mut Panel| s.update_dismissed = true)
+                        .child(icon(&CROSS, 14.).color(p.muted)),
+                ),
+        );
+    }
     root.child(search(s, p))
         .child(list)
         .child(el().h(1.).w_full().fill(p.border))

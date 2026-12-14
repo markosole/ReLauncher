@@ -361,6 +361,37 @@ mod tests {
     }
 
     #[test]
+    fn batch_guide_preserves_directory_and_quoted_argument() {
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        let dir = tempfile::Builder::new()
+            .prefix("Demo Tools ")
+            .tempdir()
+            .unwrap();
+        std::fs::write(
+            dir.path().join("hello.bat"),
+            b"@echo off\r\necho Hello, %~1!\r\n",
+        )
+        .unwrap();
+        let mut cfg = Config::default();
+        cfg.shells[0].args[1] = "/C".into();
+        cfg.actions[0].target = r#"call "hello.bat" "Project Atlas""#.into();
+        cfg.actions[0].working_directory = dir.path().to_string_lossy().to_string();
+        let plan = Plan::new(&cfg, &cfg.actions[0]).unwrap();
+        let output = Command::new(plan.program)
+            .creation_flags(CREATE_NO_WINDOW)
+            .current_dir(plan.cwd)
+            .args(plan.args)
+            .raw_arg(plan.cmd_tail.unwrap())
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "Hello, Project Atlas!"
+        );
+    }
+
+    #[test]
     fn hidden_cmd_receives_exact_synthetic_text() {
         use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
         let mut cfg = Config::default();

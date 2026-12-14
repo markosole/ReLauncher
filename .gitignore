@@ -1,10 +1,19 @@
-# Rust / Tauri
+# Rust / Windows
 /target/
 /src-tauri/target/
 *.pdb
 *.dSYM/
 *.debug
 *.ilk
+*.obj
+*.dll
+*.lib
+*.exp
+.vs/
+/artifacts/
+/bin/
+/out/
+/installer/Output/
 
 # Frontend
 /node_modules/
@@ -43,8 +52,8 @@ pnpm-debug.log*
 .netrc
 .aws/
 .cargo/credentials*
-credentials.json
-secrets.json
+credentials*
+secrets*
 id_rsa
 id_dsa
 id_ecdsa
@@ -84,5 +93,7 @@ Desktop.ini
 *.local
 /config.json
 /state.json
+/last.json
+/orb.json
 __pycache__/
 *.pyc

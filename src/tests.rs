@@ -24,6 +24,28 @@ fn click(rt: &mut Runtime<Panel>, key: &str) {
 }
 
 #[test]
+fn startup_update_banner_is_dismissible_and_requires_a_newer_version() {
+    let mut rt = ui();
+    rt.state.check_updates();
+    assert_eq!(rt.state.update, updates::State::Idle);
+    for status in [
+        updates::State::Current,
+        updates::State::Unavailable,
+        updates::State::Checking,
+    ] {
+        rt.update(|s, _| s.set_update(status));
+        rt.frame(0.02);
+        assert!(rt.find("download-update").is_none());
+    }
+    rt.update(|s, _| s.set_update(updates::State::Available(semver::Version::new(1, 10, 0))));
+    rt.frame(0.02);
+    assert!(rt.find("download-update").is_some());
+    click(&mut rt, "dismiss-update");
+    assert!(rt.find("download-update").is_none());
+    assert!(matches!(rt.state.update, updates::State::Available(_)));
+}
+
+#[test]
 fn first_run_roundtrip_and_recovery_preserve_bad_input() {
     let tmp = tempfile::tempdir().unwrap();
     let file = tmp.path().join("config.json");

@@ -34,6 +34,23 @@ fn input_text(rt: &mut Runtime<Settings>, value: &str) {
 }
 
 #[test]
+fn updates_are_optional_and_sandboxed() {
+    let mut rt = sandbox();
+    tap(&mut rt, "Help & updates");
+    tap(&mut rt, "check-now");
+    assert!(matches!(rt.state.status, Some(Err(_))));
+    assert_eq!(rt.state.update, crate::updates::State::Idle);
+    assert!(rt.find("download").is_none());
+    rt.update(|s, _| s.update = crate::updates::State::Available(semver::Version::new(1, 10, 0)));
+    rt.frame(0.02);
+    assert!(rt.find("download").is_some());
+    tap(&mut rt, "auto-update");
+    assert!(rt.state.original.check_for_updates);
+    tap(&mut rt, "save");
+    assert!(!rt.state.original.check_for_updates);
+}
+
+#[test]
 fn edit_then_save_is_atomic() {
     let mut rt = sandbox();
     let before = rt.state.original.clone();

@@ -1,8 +1,10 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$folder = Join-Path $root 'releases\1.0.0-clean'
+$cargo = Get-Content -LiteralPath (Join-Path $root 'Cargo.toml') -Raw
+if ($cargo -notmatch '(?m)^version = "(\d+\.\d+\.\d+)"') { throw 'Missing package version.' }
+$folder = Join-Path $root "releases\$($Matches[1])-clean"
 $binary = Join-Path $folder 'ReLauncher.exe'
-$expected = (Get-Content -LiteralPath (Join-Path $folder 'SHA256SUMS.txt') -Raw).Trim()
+$expected = (Get-Content -LiteralPath (Join-Path $folder 'SHA256SUMS.txt'))[0]
 if ($expected -ne "$( (Get-FileHash -LiteralPath $binary -Algorithm SHA256).Hash )  ReLauncher.exe") {
     throw 'Build verification failed.'
 }

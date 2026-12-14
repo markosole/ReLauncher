@@ -258,6 +258,88 @@ pub(super) fn safety(s: &Settings, p: Palette) -> El {
         .child(session)
 }
 
+fn link(p: Palette, key: &str, label: &str, url: String) -> El {
+    button(p, key, label, false, move |s, tx| {
+        if s.panel.is_none() {
+            s.error("Browser links are disabled in sandbox mode.")
+        } else if tx.open_url(&url).is_err() {
+            s.error("Could not open your browser.")
+        }
+    })
+}
+
+pub(super) fn help(s: &Settings, p: Palette) -> El {
+    use crate::updates::{self, State};
+    let status = match &s.update {
+        State::Idle => "No check yet this session.".into(),
+        State::Checking => "Checking for updates...".into(),
+        State::Current => "You are up to date.".into(),
+        State::Unavailable => "Unable to check for updates. Try again later.".into(),
+        State::Available(v) => {
+            format!("Version {v} is available. Quit ReLauncher before installing.")
+        }
+    };
+    let mut actions = row()
+        .gap(8.)
+        .child(button(p, "check-now", "Check now", true, |s, _| {
+            if let Some(panel) = &s.panel {
+                panel.update(|s, _| s.check_updates())
+            } else {
+                s.error("Update checks are disabled in sandbox mode.")
+            }
+        }));
+    if let State::Available(v) = &s.update {
+        actions = actions.child(link(
+            p,
+            "download",
+            "Download installer",
+            updates::download(v),
+        ))
+    }
+    let detail = concat!(
+        "Checks read version information from relauncher.reflect.ba. ",
+        "Downloads open in your browser. You choose when to install."
+    );
+    col()
+        .gap(12.)
+        .child(
+            card(p, "version")
+                .padding(16.)
+                .gap(10.)
+                .child(heading(
+                    p,
+                    concat!("ReLauncher ", env!("CARGO_PKG_VERSION")),
+                ))
+                .child(subtle(p, &status))
+                .child(actions),
+        )
+        .child(card(p, "updates").child(toggle(
+            p,
+            "auto-update",
+            "Check for updates at startup",
+            s.draft.check_for_updates,
+            |s| s.draft.check_for_updates = !s.draft.check_for_updates,
+        )))
+        .child(subtle(p, detail))
+        .child(heading(p, "Resources"))
+        .child(
+            row()
+                .gap(8.)
+                .child(link(
+                    p,
+                    "guides",
+                    "User guides",
+                    "https://relauncher.reflect.ba/guides/".into(),
+                ))
+                .child(link(
+                    p,
+                    "repository",
+                    "GitHub",
+                    "https://github.com/markosole/ReLauncher".into(),
+                )),
+        )
+}
+
 pub(super) fn data(p: Palette) -> El {
     let transfer = concat!(
         "Import a JSON file for review or export your current draft, including unsaved edits. ",
